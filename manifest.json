@@ -1,0 +1,16 @@
+{
+  "name": "FC 27 • Tracker de Objetivos",
+  "short_name": "FC 27 Tracker",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#121311",
+  "theme_color": "#121311",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23121311'/%3E%3Cpath d='M56 54h80v28c0 24-16 42-40 42s-40-18-40-42V54z' fill='none' stroke='%237C8C58' stroke-width='10' stroke-linejoin='round'/%3E%3Cpath d='M96 124v26M74 150h44' stroke='%23D4A03D' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M56 66H40c0 18 8 28 18 30M136 66h16c0 18-8 28-18 30' fill='none' stroke='%237C8C58' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

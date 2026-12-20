@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FC 27 • Tracker de Objetivos</title>
+  <meta name="theme-color" content="#121311" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FC 27 Tracker" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23121311'/%3E%3Cpath d='M56 54h80v28c0 24-16 42-40 42s-40-18-40-42V54z' fill='none' stroke='%237C8C58' stroke-width='10' stroke-linejoin='round'/%3E%3Cpath d='M96 124v26M74 150h44' stroke='%23D4A03D' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #121311;
+      --surface: #1A1C18;
+      --surface-elevated: #22251F;
+      --border: #2C3028;
+      --text: #EAE8E1;
+      --text-muted: #9A9B91;
+      --olive: #7C8C58;
+      --olive-hover: #8E9F68;
+      --olive-soft: rgba(124, 140, 88, 0.16);
+      --mustard: #D4A03D;
+      --mustard-soft: rgba(212, 160, 61, 0.16);
+      --burgundy: #9E3A4A;
+      --burgundy-soft: rgba(158, 58, 74, 0.18);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px 48px;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--olive-soft);
+      border: 1px solid var(--olive);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .title-wrap h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .title-wrap p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .btn-primary {
+      background: var(--olive);
+      color: #121311;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { background: var(--olive-hover); }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      background: var(--border);
+      border-radius: 999px;
+      transition: background 0.2s;
+    }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      background: var(--text);
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    input[type="checkbox"]:checked + .toggle {
+      background: var(--olive);
+    }
+    input[type="checkbox"]:checked + .toggle::after {
+      transform: translateX(18px);
+      background: #121311;
+    }
+    .sr-only { position: absolute; opacity: 0; width: 0; height: 0; }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+    .btn-ghost:hover {
+      border-color: var(--text-muted);
+      color: var(--text);
+    }
+    .btn-ghost.danger:hover {
+      border-color: var(--burgundy);
+      color: #E07A8A;
+    }
+
+    .group-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.015);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .group-header.collapsed { border-bottom: none; }
+
+    .group-title-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .chevron {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      background: var(--surface-elevated);
+      transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+    .group-header.collapsed .chevron { transform: rotate(-90deg); }
+
+    .group-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .group-count {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .group-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--text-muted); }
+    .icon-btn.add:hover { color: #121311; background: var(--olive); border-color: var(--olive); }
+    .icon-btn.edit:hover { color: var(--mustard); border-color: var(--mustard); background: var(--mustard-soft); }
+    .icon-btn.del:hover { color: #E07A8A; border-color: var(--burgundy); background: var(--burgundy-soft); }
+
+    .objectives-list {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .group-header.collapsed + .objectives-list { display: none; }
+
+    .obj-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      transition: opacity 0.2s, border-color 0.2s;
+    }
+    .obj-card.done {
+      border-color: rgba(124, 140, 88, 0.45);
+      opacity: 0.72;
+    }
+
+    .obj-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .obj-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .obj-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .obj-card.done .obj-name {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .obj-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .obj-meta strong { color: var(--text); }
+    .obj-card.done .obj-meta .pct { color: var(--olive); font-weight: 700; }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--mustard);
+      border-radius: 999px;
+      transition: width 0.25s ease, background 0.2s ease;
+    }
+    .obj-card.done .progress-fill {
+      background: var(--olive);
+    }
+
+    .obj-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-btn {
+      width: 44px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.25rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.1s;
+    }
+    .step-btn:active { transform: scale(0.94); }
+    .step-btn.plus {
+      background: var(--olive);
+      color: #121311;
+      border-color: var(--olive);
+    }
+    .step-btn.plus:hover { background: var(--olive-hover); }
+    .step-btn.minus:hover { border-color: var(--text-muted); }
+
+    .obj-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .modal h2 {
+      font-size: 1.05rem;
+      margin-bottom: 14px;
+    }
+
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    .field input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--olive); }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn-danger {
+      background: var(--burgundy);
+      color: var(--text);
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-top">
+        <div class="brand">
+          <div class="logo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7C8C58" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+              <path d="M4 22h16"/>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+            </svg>
+          </div>
+          <div class="title-wrap">
+            <h1>FC 27 • Tracker</h1>
+            <p id="globalSummary">0 de 0 completados</p>
+          </div>
+        </div>
+        <button class="btn-primary" id="addGroupBtn">+ Nuevo título</button>
+      </div>
+
+      <div class="controls-row">
+        <label class="toggle-label">
+          <input type="checkbox" id="autoHideToggle" class="sr-only" />
+          <span class="toggle"></span>
+          <span>Auto-ocultar completados</span>
+        </label>
+
+        <div class="toolbar-actions">
+          <button class="btn-ghost" id="exportBtn">Exportar</button>
+          <button class="btn-ghost" id="importBtn">Importar</button>
+          <button class="btn-ghost danger" id="clearDoneBtn">Limpiar hechos</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" />
+        </div>
+      </div>
+    </header>
+
+    <main id="groupsContainer"></main>
+  </div>
+
+  <!-- Modal Nuevo Título -->
+  <div class="modal-backdrop" id="groupModal">
+    <div class="modal">
+      <h2>Nuevo título</h2>
+      <div class="field">
+        <label for="groupNameInput">Nombre del grupo / modo</label>
+        <input type="text" id="groupNameInput" placeholder="Ej: Amistoso PL, Rivals..." />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" data-close>Cancelar</button>
+        <button class="btn-primary" id="saveGroupBtn">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nuevo / Editar Objetivo -->
+  <div class="modal-backdrop" id="objModal">
+    <div class="modal">
+      <h2 id="objModalTitle">Nuevo objetivo</h2>
+      <div class="field">
+        <label for="objNameInput">Nombre del objetivo</label>
+        <input type="text" id="objNameInput" placeholder="Ej: Goles rasos" />
+      </div>
+      <div class="field">
+        <label for="objTargetInput">Cantidad meta</label>
+        <input type="number" id="objTargetInput" min="1" value="10" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" data-close>Cancelar</button>
+        <button class="btn-primary" id="saveObjBtn">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <h2 id="confirmTitle">Confirmar</h2>
+      <p id="confirmMsg" style="font-size:0.9rem;color:var(--text-muted);margin-bottom:8px;"></p>
+      <div class="modal-actions">
+        <button class="btn-secondary" data-close>Cancelar</button>
+        <button class="btn-danger" id="confirmOkBtn">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "fc27_tracker_data_v1";
+
+    const DEFAULT_DATA = {
+      autoHide: false,
+      groups: [
+        {
+          id: "g1",
+          title: "Cualquiera",
+          collapsed: false,
+          objectives: [
+            { id: "o1", name: "Goles con Chelsea masc.", current: 0, target: 7 },
+            { id: "o2", name: "Goles rasos", current: 0, target: 21 },
+            { id: "o3", name: "Asistencia filtrada", current: 0, target: 20 }
+          ]
+        },
+        {
+          id: "g2",
+          title: "Cualquiera dist",
+          collapsed: false,
+          objectives: [
+            { id: "o4", name: "Goles colocados", current: 0, target: 18 },
+            { id: "o5", name: "Goles potentes", current: 0, target: 14 }
+          ]
+        },
+        {
+          id: "g3",
+          title: "Amistoso PL Barclaysmen",
+          collapsed: false,
+          objectives: [
+            { id: "o6", name: "Partidos con 1 Chelsea Masc.", current: 0, target: 7 }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let activeGroupId = null;
+    let editingObjId = null;
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function uid() {
+      return "id_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeAllModals() {
+      document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("open"));
+    }
+
+    function askConfirm(title, msg, onOk) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmMsg").textContent = msg;
+      confirmCallback = onOk;
+      openModal("confirmModal");
+    }
+
+    function render() {
+      const container = document.getElementById("groupsContainer");
+      const autoHideEl = document.getElementById("autoHideToggle");
+      autoHideEl.checked = !!state.autoHide;
+
+      let totalObj = 0;
+      let doneObj = 0;
+      state.groups.forEach(g => {
+        g.objectives.forEach(o => {
+          totalObj++;
+          if (o.current >= o.target) doneObj++;
+        });
+      });
+      document.getElementById("globalSummary").textContent = `${doneObj} de ${totalObj} completados`;
+
+      if (state.groups.length === 0) {
+        container.innerHTML = `<div class="group-card empty-state">Todavía no tenés títulos. Tocá <strong>+ Nuevo título</strong> para empezar.</div>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      state.groups.forEach(g => {
+        const gDone = g.objectives.filter(o => o.current >= o.target).length;
+        const gTotal = g.objectives.length;
+
+        const visibleObjs = state.autoHide
+          ? g.objectives.filter(o => o.current < o.target)
+          : g.objectives;
+
+        const card = document.createElement("section");
+        card.className = "group-card";
+
+        card.innerHTML = `
+          <div class="group-header ${g.collapsed ? "collapsed" : ""}">
+            <div class="group-title-area">
+              <div class="chevron">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+              <div>
+                <div class="group-name">${escapeHtml(g.title)}</div>
+                <div class="group-count">${gDone}/${gTotal} completados</div>
+              </div>
+            </div>
+            <div class="group-actions">
+              <button class="icon-btn add" title="Agregar objetivo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <button class="icon-btn del" title="Eliminar título">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="objectives-list"></div>
+        `;
+
+        const header = card.querySelector(".group-header");
+        header.addEventListener("click", (e) => {
+          if (e.target.closest(".group-actions")) return;
+          g.collapsed = !g.collapsed;
+          saveState();
+          render();
+        });
+
+        card.querySelector(".icon-btn.add").addEventListener("click", () => {
+          activeGroupId = g.id;
+          editingObjId = null;
+          document.getElementById("objModalTitle").textContent = "Nuevo objetivo";
+          document.getElementById("objNameInput").value = "";
+          document.getElementById("objTargetInput").value = 10;
+          openModal("objModal");
+          setTimeout(() => document.getElementById("objNameInput").focus(), 50);
+        });
+
+        card.querySelector(".icon-btn.del").addEventListener("click", () => {
+          askConfirm("Eliminar título", `¿Seguro que querés eliminar "${g.title}" y todos sus objetivos?`, () => {
+            state.groups = state.groups.filter(x => x.id !== g.id);
+            saveState();
+            render();
+          });
+        });
+
+        const list = card.querySelector(".objectives-list");
+        if (visibleObjs.length === 0) {
+          list.innerHTML = `<div class="empty-state" style="padding:14px;">${gTotal === 0 ? "Sin objetivos todavía." : "¡Todo completado!"}</div>`;
+        } else {
+          visibleObjs.forEach(o => {
+            const done = o.current >= o.target;
+            const pct = Math.min(100, Math.round((o.current / o.target) * 100));
+
+            const el = document.createElement("div");
+            el.className = `obj-card ${done ? "done" : ""}`;
+            el.innerHTML = `
+              <div class="obj-top">
+                <div class="obj-info">
+                  <div class="obj-name">${escapeHtml(o.name)}</div>
+                  <div class="obj-meta">
+                    <span><strong>${o.current}</strong> de ${o.target}</span>
+                    <span class="pct">${pct}%</span>
+                  </div>
+                </div>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct}%"></div>
+              </div>
+              <div class="obj-bottom">
+                <div class="stepper">
+                  <button class="step-btn minus" aria-label="Restar">−</button>
+                  <button class="step-btn plus" aria-label="Sumar">+</button>
+                </div>
+                <div class="obj-actions">
+                  <button class="icon-btn edit" title="Editar objetivo">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button class="icon-btn del" title="Eliminar objetivo">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                  </button>
+                </div>
+              </div>
+            `;
+
+            el.querySelector(".minus").addEventListener("click", () => {
+              if (o.current > 0) {
+                o.current--;
+                saveState();
+                render();
+              }
+            });
+
+            el.querySelector(".plus").addEventListener("click", () => {
+              if (o.current < o.target) {
+                o.current++;
+                saveState();
+                render();
+              }
+            });
+
+            el.querySelector(".edit").addEventListener("click", () => {
+              activeGroupId = g.id;
+              editingObjId = o.id;
+              document.getElementById("objModalTitle").textContent = "Editar objetivo";
+              document.getElementById("objNameInput").value = o.name;
+              document.getElementById("objTargetInput").value = o.target;
+              openModal("objModal");
+              setTimeout(() => document.getElementById("objNameInput").focus(), 50);
+            });
+
+            el.querySelector(".del").addEventListener("click", () => {
+              askConfirm("Eliminar objetivo", `¿Eliminar "${o.name}"?`, () => {
+                g.objectives = g.objectives.filter(x => x.id !== o.id);
+                saveState();
+                render();
+              });
+            });
+
+            list.appendChild(el);
+          });
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    document.getElementById("addGroupBtn").addEventListener("click", () => {
+      document.getElementById("groupNameInput").value = "";
+      openModal("groupModal");
+      setTimeout(() => document.getElementById("groupNameInput").focus(), 50);
+    });
+
+    document.getElementById("saveGroupBtn").addEventListener("click", () => {
+      const name = document.getElementById("groupNameInput").value.trim();
+      if (!name) return;
+      state.groups.push({ id: uid(), title: name, collapsed: false, objectives: [] });
+      saveState();
+      closeAllModals();
+      render();
+    });
+
+    document.getElementById("saveObjBtn").addEventListener("click", () => {
+      const name = document.getElementById("objNameInput").value.trim();
+      const target = Math.max(1, parseInt(document.getElementById("objTargetInput").value, 10) || 1);
+      if (!name || !activeGroupId) return;
+      const group = state.groups.find(g => g.id === activeGroupId);
+      if (!group) return;
+
+      if (editingObjId) {
+        const obj = group.objectives.find(o => o.id === editingObjId);
+        if (obj) {
+          obj.name = name;
+          obj.target = target;
+          if (obj.current > target) obj.current = target;
+        }
+      } else {
+        group.objectives.push({ id: uid(), name, current: 0, target });
+      }
+      saveState();
+      closeAllModals();
+      render();
+    });
+
+    document.getElementById("confirmOkBtn").addEventListener("click", () => {
+      if (confirmCallback) confirmCallback();
+      confirmCallback = null;
+      closeAllModals();
+    });
+
+    document.getElementById("autoHideToggle").addEventListener("change", (e) => {
+      state.autoHide = e.target.checked;
+      saveState();
+      render();
+    });
+
+    document.getElementById("clearDoneBtn").addEventListener("click", () => {
+      askConfirm("Limpiar completados", "¿Eliminar todos los objetivos que ya llegaron al 100%?", () => {
+        state.groups.forEach(g => {
+          g.objectives = g.objectives.filter(o => o.current < o.target);
+        });
+        saveState();
+        render();
+      });
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "fc27-tracker-respaldo.json";
+      a.click();
+    });
+
+    document.getElementById("importBtn").addEventListener("click", () => {
+      document.getElementById("importFile").click();
+    });
+
+    document.getElementById("importFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.groups)) {
+            state = parsed;
+            saveState();
+            render();
+          }
+        } catch (err) {}
+      };
+      reader.readAsText(file);
+    });
+
+    document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", closeAllModals));
+    document.querySelectorAll(".modal-backdrop").forEach(bd => {
+      bd.addEventListener("click", (e) => { if (e.target === bd) closeAllModals(); });
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAllModals(); });
+
+    render();
+  </script>
+</body>
+</html>
