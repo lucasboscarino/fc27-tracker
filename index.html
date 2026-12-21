@@ -228,7 +228,7 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: 100%; max-width: 430px; background: var(--surface);
+      width: 100%; max-width: 460px; background: var(--surface);
       border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
       max-height: 90vh; overflow-y: auto;
     }
@@ -237,9 +237,10 @@
     .field label { display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 5px; }
     .field input, .field textarea, .field select {
       width: 100%; background: var(--bg); border: 1px solid var(--border);
-      border-radius: 10px; padding: 9px 11px; color: var(--text); font-size: 0.9rem; outline: none;
+      border-radius: 10px; padding: 9px 11px; color: var(--text); font-size: 0.88rem; outline: none;
       font-family: inherit;
     }
+    .field textarea { min-height: 150px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
     .field input:focus, .field textarea:focus { border-color: var(--olive); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     .btn-danger {
@@ -276,7 +277,7 @@
           </div>
         </div>
         <div class="header-btns">
-          <button class="btn-mustard" id="syncBtn">⟳ Buscar / actualizar</button>
+          <button class="btn-mustard" id="importNewBtn">+ Importar nuevos (JSON)</button>
           <button class="btn-primary" id="addGroupBtn">+ Nuevo título</button>
         </div>
       </div>
@@ -288,9 +289,8 @@
           <span>Auto-ocultar completados</span>
         </label>
         <div class="toolbar-actions">
-          <button class="btn-ghost" id="configProxyBtn">Proxy / Sync</button>
-          <button class="btn-ghost" id="exportBtn">Exportar</button>
-          <button class="btn-ghost" id="importBtn">Importar</button>
+          <button class="btn-ghost" id="exportBtn">Exportar respaldo</button>
+          <button class="btn-ghost" id="importBtn">Importar respaldo</button>
           <button class="btn-ghost danger" id="clearDoneBtn">Limpiar hechos</button>
           <input type="file" id="importFile" accept=".json" style="display:none" />
         </div>
@@ -305,6 +305,28 @@
     </div>
 
     <main id="mainContainer"></main>
+  </div>
+
+  <!-- Modal Importar nuevos (JSON) -->
+  <div class="modal-backdrop" id="importNewModal">
+    <div class="modal">
+      <h2>+ Importar nuevos objetivos (JSON)</h2>
+      <p class="hint" style="margin-bottom:10px;">
+        Pegá el bloque JSON con los objetivos. La app <strong>solo agrega los que aún no existen</strong> (sin duplicar) y los marca con la etiqueta <strong>Recién agregado</strong>.
+      </p>
+      <div class="field">
+        <label for="importJsonTextarea">Bloque JSON</label>
+        <textarea id="importJsonTextarea" placeholder='[{"group":"Semana 1","name":"Goles rasos","description":"En Rivals","target":10,"expiresAt":"27/12/2026"}]'></textarea>
+      </div>
+      <div class="field">
+        <label for="importNewFile">O subí un archivo .json</label>
+        <input type="file" id="importNewFile" accept=".json" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" data-close>Cancelar</button>
+        <button class="btn-mustard" id="applyImportNewBtn">Fusionar nuevos</button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal Nuevo Título -->
@@ -376,24 +398,6 @@
     </div>
   </div>
 
-  <!-- Modal Proxy / Sync -->
-  <div class="modal-backdrop" id="proxyModal">
-    <div class="modal">
-      <h2>Configuración de Proxy (Paso 1)</h2>
-      <div class="field">
-        <label for="proxyUrlInput">URL de tu Cloudflare Worker</label>
-        <input type="text" id="proxyUrlInput" placeholder="https://fc27-objectives.TU-USUARIO.workers.dev" />
-      </div>
-      <p class="hint">
-        Pegá acá la URL de tu Worker desplegado en Cloudflare. Al tocar <strong>Buscar / actualizar</strong>, solo se importarán objetivos nuevos y vigentes (sin duplicar los que ya tenés) con la etiqueta <strong>Recién agregado</strong>.
-      </p>
-      <div class="modal-actions">
-        <button class="btn-secondary" data-close>Cancelar</button>
-        <button class="btn-primary" id="saveProxyBtn">Guardar URL</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal Confirmar -->
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal">
@@ -411,8 +415,7 @@
 
     const DEFAULT_DATA = {
       autoHide: false,
-      proxyUrl: "",
-      customLists: [], // { id, name, objIds: [] }
+      customLists: [],
       groups: [
         {
           id: "g1",
@@ -448,13 +451,11 @@
     let activeTab = "todos";
     let activeGroupId = null;
     let editingObjId = null;
-    let selectedObjForList = null;
     let confirmCallback = null;
 
     function migrateState(s) {
       if (!Array.isArray(s.groups)) s.groups = [];
       if (!Array.isArray(s.customLists)) s.customLists = [];
-      if (typeof s.proxyUrl !== "string") s.proxyUrl = "";
       s.groups.forEach(g => {
         if (!Array.isArray(g.objectives)) g.objectives = [];
         g.objectives.forEach(o => {
@@ -571,30 +572,20 @@
       `;
 
       el.querySelector(".fav").addEventListener("click", () => {
-        o.fav = !o.fav;
-        saveState();
-        render();
+        o.fav = !o.fav; saveState(); render();
       });
-
       el.querySelector(".minus").addEventListener("click", () => {
         if (o.current > 0) { o.current--; saveState(); render(); }
       });
-
       el.querySelector(".plus").addEventListener("click", () => {
         if (o.current < o.target) { o.current++; saveState(); render(); }
       });
-
       el.querySelector(".status-select").addEventListener("change", (e) => {
         o.status = e.target.value;
-        o.isNew = false; // al categorizar, se quita la etiqueta "Recién agregado"
-        saveState();
-        render();
+        o.isNew = false;
+        saveState(); render();
       });
-
-      el.querySelector("[data-add-list]").addEventListener("click", () => {
-        openAddToListModal(o);
-      });
-
+      el.querySelector("[data-add-list]").addEventListener("click", () => openAddToListModal(o));
       el.querySelector(".edit").addEventListener("click", () => {
         activeGroupId = g.id;
         editingObjId = o.id;
@@ -610,30 +601,21 @@
       if (opts.listId) {
         el.querySelector("[data-remove-from-list]").addEventListener("click", () => {
           const lst = state.customLists.find(x => x.id === opts.listId);
-          if (lst) {
-            lst.objIds = lst.objIds.filter(id => id !== o.id);
-            saveState();
-            render();
-          }
+          if (lst) { lst.objIds = lst.objIds.filter(id => id !== o.id); saveState(); render(); }
         });
       } else {
         el.querySelector(".icon-btn.del").addEventListener("click", () => {
           askConfirm("Eliminar objetivo", `¿Eliminar "${o.name}"?`, () => {
             g.objectives = g.objectives.filter(x => x.id !== o.id);
-            state.customLists.forEach(lst => {
-              lst.objIds = lst.objIds.filter(id => id !== o.id);
-            });
-            saveState();
-            render();
+            state.customLists.forEach(lst => { lst.objIds = lst.objIds.filter(id => id !== o.id); });
+            saveState(); render();
           });
         });
       }
-
       return el;
     }
 
     function openAddToListModal(obj) {
-      selectedObjForList = obj.id;
       document.getElementById("addToListObjName").textContent = `Objetivo: "${obj.name}"`;
       const box = document.getElementById("addToListOptions");
       if (!state.customLists.length) {
@@ -646,18 +628,65 @@
           lbl.className = "list-check-item";
           lbl.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""} /> <span>${escapeHtml(lst.name)} (${lst.objIds.length})</span>`;
           lbl.querySelector("input").addEventListener("change", (e) => {
-            if (e.target.checked) {
-              if (!lst.objIds.includes(obj.id)) lst.objIds.push(obj.id);
-            } else {
-              lst.objIds = lst.objIds.filter(id => id !== obj.id);
-            }
-            saveState();
-            render();
+            if (e.target.checked) { if (!lst.objIds.includes(obj.id)) lst.objIds.push(obj.id); }
+            else { lst.objIds = lst.objIds.filter(id => id !== obj.id); }
+            saveState(); render();
           });
           box.appendChild(lbl);
         });
       }
       openModal("addToListModal");
+    }
+
+    function mergeNewObjectives(rawList) {
+      const items = Array.isArray(rawList)
+        ? rawList
+        : (rawList && Array.isArray(rawList.objectives) ? rawList.objectives : []);
+
+      if (!items.length) {
+        alert("No se encontraron objetivos en el JSON ingresado.");
+        return;
+      }
+
+      const existingKeys = new Set();
+      state.groups.forEach(g => {
+        g.objectives.forEach(o => existingKeys.add(`${g.title}|${o.name}`.toLowerCase()));
+      });
+
+      let added = 0;
+      let skipped = 0;
+      items.forEach(item => {
+        const gTitle = String(item.group || "Objetivos").trim();
+        const oName = String(item.name || "").trim();
+        if (!oName) return;
+        const key = `${gTitle}|${oName}`.toLowerCase();
+        if (existingKeys.has(key)) { skipped++; return; }
+
+        let group = state.groups.find(g => g.title.toLowerCase() === gTitle.toLowerCase());
+        if (!group) {
+          group = { id: uid(), title: gTitle, collapsed: false, objectives: [] };
+          state.groups.unshift(group);
+        }
+
+        group.objectives.push({
+          id: uid(),
+          name: oName,
+          description: String(item.description || ""),
+          current: 0,
+          target: Math.max(1, Number(item.target) || 1),
+          status: "todos",
+          isNew: true,
+          fav: false,
+          expiresAt: String(item.expiresAt || "")
+        });
+        existingKeys.add(key);
+        added++;
+      });
+
+      saveState();
+      closeAllModals();
+      render();
+      alert(`Listo: ${added} nuevos agregados con etiqueta "Recién agregado"${skipped > 0 ? ` (${skipped} ya existían y se omitieron)` : ""}.`);
     }
 
     function render() {
@@ -673,9 +702,7 @@
       document.getElementById("cnt-pendientes").textContent = all.filter(x => x.obj.status === "pendientes").length;
       document.getElementById("cnt-listas").textContent = state.customLists.length;
 
-      document.querySelectorAll(".tab-btn").forEach(b => {
-        b.classList.toggle("active", b.dataset.tab === activeTab);
-      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
 
       const main = document.getElementById("mainContainer");
       main.innerHTML = "";
@@ -720,8 +747,7 @@
           card.querySelector(".icon-btn.del").addEventListener("click", () => {
             askConfirm("Eliminar lista", `¿Eliminar la lista "${lst.name}"? Los objetivos originales no se borran.`, () => {
               state.customLists = state.customLists.filter(x => x.id !== lst.id);
-              saveState();
-              render();
+              saveState(); render();
             });
           });
           const listBox = card.querySelector(".objectives-list");
@@ -738,9 +764,8 @@
         return;
       }
 
-      // Tabs: todos | en_curso | pendientes
       if (state.groups.length === 0) {
-        main.innerHTML = `<div class="group-card empty-state">Todavía no tenés títulos. Tocá <strong>+ Nuevo título</strong> o <strong>Buscar / actualizar</strong>.</div>`;
+        main.innerHTML = `<div class="group-card empty-state">Todavía no tenés títulos. Tocá <strong>+ Nuevo título</strong> o <strong>+ Importar nuevos (JSON)</strong>.</div>`;
         return;
       }
 
@@ -786,14 +811,10 @@
 
         card.querySelector(".group-header").addEventListener("click", (e) => {
           if (e.target.closest(".group-actions")) return;
-          g.collapsed = !g.collapsed;
-          saveState();
-          render();
+          g.collapsed = !g.collapsed; saveState(); render();
         });
-
         card.querySelector(".icon-btn.add").addEventListener("click", () => {
-          activeGroupId = g.id;
-          editingObjId = null;
+          activeGroupId = g.id; editingObjId = null;
           document.getElementById("objModalTitle").textContent = "Nuevo objetivo";
           document.getElementById("objNameInput").value = "";
           document.getElementById("objDescInput").value = "";
@@ -802,16 +823,12 @@
           openModal("objModal");
           setTimeout(() => document.getElementById("objNameInput").focus(), 50);
         });
-
         card.querySelector(".icon-btn.del").addEventListener("click", () => {
           askConfirm("Eliminar título", `¿Seguro que querés eliminar "${g.title}" y todos sus objetivos?`, () => {
             const removedIds = new Set(g.objectives.map(x => x.id));
             state.groups = state.groups.filter(x => x.id !== g.id);
-            state.customLists.forEach(lst => {
-              lst.objIds = lst.objIds.filter(id => !removedIds.has(id));
-            });
-            saveState();
-            render();
+            state.customLists.forEach(lst => { lst.objIds = lst.objIds.filter(id => !removedIds.has(id)); });
+            saveState(); render();
           });
         });
 
@@ -821,7 +838,6 @@
         } else {
           filtered.forEach(o => list.appendChild(buildObjCard(g, o)));
         }
-
         main.appendChild(card);
       });
 
@@ -830,94 +846,35 @@
       }
     }
 
-    async function syncFromProxy() {
-      if (!state.proxyUrl) {
-        document.getElementById("proxyUrlInput").value = "";
-        openModal("proxyModal");
-        return;
-      }
-
-      const btn = document.getElementById("syncBtn");
-      const oldText = btn.textContent;
-      btn.textContent = "Buscando...";
-      btn.disabled = true;
-
-      try {
-        const res = await fetch(state.proxyUrl);
-        const data = await res.json();
-        if (!data.ok || !Array.isArray(data.objectives)) {
-          throw new Error(data.error || "Respuesta inválida del proxy.");
-        }
-
-        // Deduplicación estricta: solo agrega objetivos que aún no existen
-        const existingKeys = new Set();
-        state.groups.forEach(g => {
-          g.objectives.forEach(o => {
-            existingKeys.add(`${g.title}|${o.name}`.toLowerCase());
-          });
-        });
-
-        let added = 0;
-        data.objectives.forEach(item => {
-          const gTitle = (item.group || "Objetivos").trim();
-          const oName = (item.name || "").trim();
-          if (!oName) return;
-          const key = `${gTitle}|${oName}`.toLowerCase();
-          if (existingKeys.has(key)) return;
-
-          let group = state.groups.find(g => g.title.toLowerCase() === gTitle.toLowerCase());
-          if (!group) {
-            group = { id: uid(), title: gTitle, collapsed: false, objectives: [] };
-            state.groups.unshift(group);
-          }
-
-          group.objectives.push({
-            id: uid(),
-            name: oName,
-            description: item.description || "",
-            current: 0,
-            target: Math.max(1, Number(item.target) || 1),
-            status: "todos",
-            isNew: true,
-            fav: false,
-            expiresAt: item.expiresAt || ""
-          });
-          existingKeys.add(key);
-          added++;
-        });
-
-        saveState();
-        render();
-        alert(added > 0
-          ? `¡Listo! Se importaron ${added} objetivos nuevos con etiqueta "Recién agregado".`
-          : "No hay objetivos nuevos. Ya tenés todos los vigentes cargados.");
-      } catch (err) {
-        alert("Error al sincronizar con el proxy: " + err.message);
-      } finally {
-        btn.textContent = oldText;
-        btn.disabled = false;
-      }
-    }
-
     // Event bindings
     document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        activeTab = btn.dataset.tab;
-        render();
-      });
+      btn.addEventListener("click", () => { activeTab = btn.dataset.tab; render(); });
     });
 
-    document.getElementById("syncBtn").addEventListener("click", syncFromProxy);
-
-    document.getElementById("configProxyBtn").addEventListener("click", () => {
-      document.getElementById("proxyUrlInput").value = state.proxyUrl || "";
-      openModal("proxyModal");
+    document.getElementById("importNewBtn").addEventListener("click", () => {
+      document.getElementById("importJsonTextarea").value = "";
+      document.getElementById("importNewFile").value = "";
+      openModal("importNewModal");
     });
 
-    document.getElementById("saveProxyBtn").addEventListener("click", () => {
-      state.proxyUrl = document.getElementById("proxyUrlInput").value.trim();
-      saveState();
-      closeAllModals();
+    document.getElementById("importNewFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("importJsonTextarea").value = reader.result;
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("applyImportNewBtn").addEventListener("click", () => {
+      const raw = document.getElementById("importJsonTextarea").value.trim();
+      if (!raw) return;
+      try {
+        mergeNewObjectives(JSON.parse(raw));
+      } catch (err) {
+        alert("El texto no es un JSON válido. Verificá que esté copiado completo.");
+      }
     });
 
     document.getElementById("addGroupBtn").addEventListener("click", () => {
@@ -930,18 +887,14 @@
       const name = document.getElementById("groupNameInput").value.trim();
       if (!name) return;
       state.groups.push({ id: uid(), title: name, collapsed: false, objectives: [] });
-      saveState();
-      closeAllModals();
-      render();
+      saveState(); closeAllModals(); render();
     });
 
     document.getElementById("saveListBtn").addEventListener("click", () => {
       const name = document.getElementById("listNameInput").value.trim();
       if (!name) return;
       state.customLists.push({ id: uid(), name, objIds: [] });
-      saveState();
-      closeAllModals();
-      render();
+      saveState(); closeAllModals(); render();
     });
 
     document.getElementById("saveObjBtn").addEventListener("click", () => {
@@ -956,10 +909,7 @@
       if (editingObjId) {
         const obj = group.objectives.find(o => o.id === editingObjId);
         if (obj) {
-          obj.name = name;
-          obj.description = desc;
-          obj.target = target;
-          obj.expiresAt = expiresAt;
+          obj.name = name; obj.description = desc; obj.target = target; obj.expiresAt = expiresAt;
           if (obj.current > target) obj.current = target;
         }
       } else {
@@ -968,21 +918,16 @@
           status: "pendientes", isNew: false, fav: false, expiresAt
         });
       }
-      saveState();
-      closeAllModals();
-      render();
+      saveState(); closeAllModals(); render();
     });
 
     document.getElementById("confirmOkBtn").addEventListener("click", () => {
       if (confirmCallback) confirmCallback();
-      confirmCallback = null;
-      closeAllModals();
+      confirmCallback = null; closeAllModals();
     });
 
     document.getElementById("autoHideToggle").addEventListener("change", (e) => {
-      state.autoHide = e.target.checked;
-      saveState();
-      render();
+      state.autoHide = e.target.checked; saveState(); render();
     });
 
     document.getElementById("clearDoneBtn").addEventListener("click", () => {
@@ -990,12 +935,9 @@
         state.groups.forEach(g => {
           const removed = new Set(g.objectives.filter(o => o.current >= o.target).map(o => o.id));
           g.objectives = g.objectives.filter(o => o.current < o.target);
-          state.customLists.forEach(lst => {
-            lst.objIds = lst.objIds.filter(id => !removed.has(id));
-          });
+          state.customLists.forEach(lst => { lst.objIds = lst.objIds.filter(id => !removed.has(id)); });
         });
-        saveState();
-        render();
+        saveState(); render();
       });
     });
 
@@ -1019,9 +961,7 @@
         try {
           const parsed = JSON.parse(reader.result);
           if (Array.isArray(parsed.groups)) {
-            state = migrateState(parsed);
-            saveState();
-            render();
+            state = migrateState(parsed); saveState(); render();
           }
         } catch (err) {}
       };
