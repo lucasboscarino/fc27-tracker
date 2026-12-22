@@ -67,6 +67,7 @@
     }
     .title-wrap h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
     .title-wrap p { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+    .sync-meta { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
 
     .header-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -78,6 +79,7 @@
     }
     .btn-primary:hover { background: var(--olive-hover); }
     .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.65; cursor: wait; }
 
     .btn-mustard {
       background: var(--mustard); color: #121311; border: none; border-radius: 12px;
@@ -85,6 +87,7 @@
       display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
     }
     .btn-mustard:hover { filter: brightness(1.06); }
+    .btn-mustard:disabled { opacity: 0.65; cursor: wait; }
 
     .controls-row {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -287,11 +290,13 @@
           <div class="title-wrap">
             <h1>FC 27 • Tracker</h1>
             <p id="globalSummary">0 de 0 completados</p>
+            <div class="sync-meta" id="syncStatusText">Última sync: nunca</div>
           </div>
         </div>
         <div class="header-btns">
-          <button class="btn-mustard" id="importNewBtn">+ Importar nuevos (JSON)</button>
-          <button class="btn-primary" id="addGroupBtn">+ Nuevo título</button>
+          <button type="button" class="btn-mustard" id="syncNewBtn">Buscar objetivos nuevos</button>
+          <button type="button" class="btn-mustard" id="importNewBtn">+ Importar JSON</button>
+          <button type="button" class="btn-primary" id="addGroupBtn">+ Nuevo título</button>
         </div>
       </div>
 
@@ -302,19 +307,19 @@
           <span>Auto-ocultar completados</span>
         </label>
         <div class="toolbar-actions">
-          <button class="btn-ghost" id="exportBtn">Exportar respaldo</button>
-          <button class="btn-ghost" id="importBtn">Importar respaldo</button>
-          <button class="btn-ghost danger" id="clearDoneBtn">Limpiar hechos</button>
+          <button type="button" class="btn-ghost" id="exportBtn">Exportar respaldo</button>
+          <button type="button" class="btn-ghost" id="importBtn">Importar respaldo</button>
+          <button type="button" class="btn-ghost danger" id="clearDoneBtn">Limpiar hechos</button>
           <input type="file" id="importFile" accept=".json" style="display:none" />
         </div>
       </div>
     </header>
 
     <div class="tabs-bar" id="tabsBar">
-      <button class="tab-btn active" data-tab="todos">Todos <span class="tab-badge" id="cnt-todos">0</span></button>
-      <button class="tab-btn" data-tab="en_curso">En curso <span class="tab-badge" id="cnt-en_curso">0</span></button>
-      <button class="tab-btn" data-tab="pendientes">Pendientes <span class="tab-badge" id="cnt-pendientes">0</span></button>
-      <button class="tab-btn" data-tab="listas">Listas personalizadas <span class="tab-badge" id="cnt-listas">0</span></button>
+      <button type="button" class="tab-btn active" data-tab="todos">Todos <span class="tab-badge" id="cnt-todos">0</span></button>
+      <button type="button" class="tab-btn" data-tab="en_curso">En curso <span class="tab-badge" id="cnt-en_curso">0</span></button>
+      <button type="button" class="tab-btn" data-tab="pendientes">Pendientes <span class="tab-badge" id="cnt-pendientes">0</span></button>
+      <button type="button" class="tab-btn" data-tab="listas">Listas personalizadas <span class="tab-badge" id="cnt-listas">0</span></button>
     </div>
 
     <main id="mainContainer"></main>
@@ -336,8 +341,8 @@
         <input type="file" id="importNewFile" accept=".json" />
       </div>
       <div class="modal-actions">
-        <button class="btn-secondary" data-close>Cancelar</button>
-        <button class="btn-mustard" id="applyImportNewBtn">Fusionar nuevos</button>
+        <button type="button" class="btn-secondary" data-close>Cancelar</button>
+        <button type="button" class="btn-mustard" id="applyImportNewBtn">Fusionar nuevos</button>
       </div>
     </div>
   </div>
@@ -351,8 +356,8 @@
         <input type="text" id="groupNameInput" placeholder="Ej: Amistoso PL, Rivals..." />
       </div>
       <div class="modal-actions">
-        <button class="btn-secondary" data-close>Cancelar</button>
-        <button class="btn-primary" id="saveGroupBtn">Guardar</button>
+        <button type="button" class="btn-secondary" data-close>Cancelar</button>
+        <button type="button" class="btn-primary" id="saveGroupBtn">Guardar</button>
       </div>
     </div>
   </div>
@@ -378,8 +383,8 @@
         <input type="text" id="objExpInput" placeholder="Ej: 27/12/2026 o 6 días" />
       </div>
       <div class="modal-actions">
-        <button class="btn-secondary" data-close>Cancelar</button>
-        <button class="btn-primary" id="saveObjBtn">Guardar</button>
+        <button type="button" class="btn-secondary" data-close>Cancelar</button>
+        <button type="button" class="btn-primary" id="saveObjBtn">Guardar</button>
       </div>
     </div>
   </div>
@@ -401,8 +406,8 @@
       </div>
       <div class="picker-box" id="newListSubPicker"></div>
       <div class="modal-actions">
-        <button class="btn-secondary" data-close>Cancelar</button>
-        <button class="btn-primary" id="saveListBtn">Crear lista</button>
+        <button type="button" class="btn-secondary" data-close>Cancelar</button>
+        <button type="button" class="btn-primary" id="saveListBtn">Crear lista</button>
       </div>
     </div>
   </div>
@@ -416,7 +421,7 @@
       </div>
       <div class="picker-box" id="manageListPicker"></div>
       <div class="modal-actions">
-        <button class="btn-primary" data-close>Listo</button>
+        <button type="button" class="btn-primary" data-close>Listo</button>
       </div>
     </div>
   </div>
@@ -428,7 +433,7 @@
       <p class="hint" id="addToListObjName" style="margin-bottom:10px;"></p>
       <div id="addToListOptions"></div>
       <div class="modal-actions">
-        <button class="btn-secondary" data-close>Cerrar</button>
+        <button type="button" class="btn-secondary" data-close>Cerrar</button>
       </div>
     </div>
   </div>
@@ -439,17 +444,19 @@
       <h2 id="confirmTitle">Confirmar</h2>
       <p id="confirmMsg" style="font-size:0.9rem;color:var(--text-muted);margin-bottom:8px;"></p>
       <div class="modal-actions">
-        <button class="btn-secondary" data-close>Cancelar</button>
-        <button class="btn-danger" id="confirmOkBtn">Eliminar</button>
+        <button type="button" class="btn-secondary" data-close>Cancelar</button>
+        <button type="button" class="btn-danger" id="confirmOkBtn">Eliminar</button>
       </div>
     </div>
   </div>
 
   <script>
     const STORAGE_KEY = "fc27_tracker_data_v1";
+    const SYNC_API_URL = "https://script.google.com/macros/s/AKfycbwKp3_3t6kiJqDYJifJUbzpSHNCtD9ixXHoxmj-EUb_jqk3d2bnRUTXFtrIJKV9GinY/exec";
 
     const DEFAULT_DATA = {
       autoHide: false,
+      lastSyncAt: "",
       customLists: [],
       groups: [
         {
@@ -493,6 +500,7 @@
     function migrateState(s) {
       if (!Array.isArray(s.groups)) s.groups = [];
       if (!Array.isArray(s.customLists)) s.customLists = [];
+      if (typeof s.lastSyncAt !== "string") s.lastSyncAt = "";
       s.customLists.forEach(lst => {
         if (!Array.isArray(lst.objIds)) lst.objIds = [];
       });
@@ -529,6 +537,18 @@
       return String(str || "").replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
+    }
+
+    function formatSyncDate(iso) {
+      if (!iso) return "nunca";
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString("es-PY", {
+          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+        });
+      } catch (e) {
+        return iso;
+      }
     }
 
     function openModal(id) { document.getElementById(id).classList.add("open"); }
@@ -644,15 +664,15 @@
               <span class="pct">${pct}%</span>
             </div>
           </div>
-          <button class="icon-btn fav ${o.fav ? "is-fav" : ""}" title="Favorito">★</button>
+          <button type="button" class="icon-btn fav ${o.fav ? "is-fav" : ""}" title="Favorito">★</button>
         </div>
         <div class="progress-track">
           <div class="progress-fill" style="width:${pct}%"></div>
         </div>
         <div class="obj-bottom">
           <div class="stepper">
-            <button class="step-btn minus" aria-label="Restar">−</button>
-            <button class="step-btn plus" aria-label="Sumar">+</button>
+            <button type="button" class="step-btn minus" aria-label="Restar">−</button>
+            <button type="button" class="step-btn plus" aria-label="Sumar">+</button>
           </div>
           <div class="obj-controls">
             <select class="status-select" title="Categoría">
@@ -660,13 +680,13 @@
               <option value="en_curso" ${o.status === "en_curso" ? "selected" : ""}>En curso</option>
               <option value="todos" ${o.status === "todos" ? "selected" : ""}>Solo en Todos</option>
             </select>
-            <button class="btn-ghost" data-add-list title="Agregar a lista">+ Lista</button>
-            <button class="icon-btn edit" title="Editar objetivo">
+            <button type="button" class="btn-ghost" data-add-list title="Agregar a lista">+ Lista</button>
+            <button type="button" class="icon-btn edit" title="Editar objetivo">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
             </button>
             ${opts.listId
-              ? `<button class="icon-btn del" data-remove-from-list title="Quitar de esta lista">✕</button>`
-              : `<button class="icon-btn del" title="Eliminar objetivo">
+              ? `<button type="button" class="icon-btn del" data-remove-from-list title="Quitar de esta lista">✕</button>`
+              : `<button type="button" class="icon-btn del" title="Eliminar objetivo">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>`
             }
@@ -741,14 +761,14 @@
       openModal("addToListModal");
     }
 
-    function mergeNewObjectives(rawList) {
+    function mergeNewObjectives(rawList, silent = false) {
       const items = Array.isArray(rawList)
         ? rawList
         : (rawList && Array.isArray(rawList.objectives) ? rawList.objectives : []);
 
       if (!items.length) {
-        alert("No se encontraron objetivos en el JSON ingresado.");
-        return;
+        if (!silent) alert("No se encontraron objetivos nuevos.");
+        return { added: 0, skipped: 0 };
       }
 
       const existingKeys = new Set();
@@ -789,11 +809,48 @@
       saveState();
       closeAllModals();
       render();
-      alert(`Listo: ${added} nuevos agregados con etiqueta "Recién agregado"${skipped > 0 ? ` (${skipped} ya existían y se omitieron)` : ""}.`);
+      if (!silent) {
+        alert(`Listo: ${added} nuevos agregados con etiqueta "Recién agregado"${skipped > 0 ? ` (${skipped} ya existían y se omitieron)` : ""}.`);
+      }
+      return { added, skipped };
+    }
+
+    async function syncFromAppsScript(silent = false) {
+      const btn = document.getElementById("syncNewBtn");
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Buscando...";
+
+      try {
+        const res = await fetch(SYNC_API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        state.lastSyncAt = new Date().toISOString();
+        const { added, skipped } = mergeNewObjectives(data, true);
+        saveState();
+        render();
+
+        if (!silent) {
+          if (added > 0) {
+            alert(`Se agregaron ${added} objetivos nuevos con etiqueta "Recién agregado"${skipped > 0 ? ` (${skipped} ya existían)` : ""}.`);
+          } else {
+            alert("No hay objetivos nuevos pendientes desde la última sincronización.");
+          }
+        }
+      } catch (err) {
+        if (!silent) {
+          alert("No se pudo conectar con Google Apps Script: " + err.message);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
     }
 
     function render() {
       document.getElementById("autoHideToggle").checked = !!state.autoHide;
+      document.getElementById("syncStatusText").textContent = `Última sync: ${formatSyncDate(state.lastSyncAt)}`;
 
       const all = allObjectives();
       const totalObj = all.length;
@@ -869,7 +926,7 @@
       }
 
       if (state.groups.length === 0) {
-        main.innerHTML = `<div class="group-card empty-state">Todavía no tenés títulos. Tocá <strong>+ Nuevo título</strong> o <strong>+ Importar nuevos (JSON)</strong>.</div>`;
+        main.innerHTML = `<div class="group-card empty-state">Todavía no tenés títulos. Tocá <strong>+ Nuevo título</strong>, <strong>Buscar objetivos nuevos</strong> o <strong>+ Importar JSON</strong>.</div>`;
         return;
       }
 
@@ -978,6 +1035,8 @@
       btn.addEventListener("click", () => { activeTab = btn.dataset.tab; render(); });
     });
 
+    document.getElementById("syncNewBtn").addEventListener("click", () => syncFromAppsScript(false));
+
     document.getElementById("importNewBtn").addEventListener("click", () => {
       document.getElementById("importJsonTextarea").value = "";
       document.getElementById("importNewFile").value = "";
@@ -998,7 +1057,7 @@
       const raw = document.getElementById("importJsonTextarea").value.trim();
       if (!raw) return;
       try {
-        mergeNewObjectives(JSON.parse(raw));
+        mergeNewObjectives(JSON.parse(raw), false);
       } catch (err) {
         alert("El texto no es un JSON válido. Verificá que esté copiado completo.");
       }
@@ -1121,6 +1180,8 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAllModals(); });
 
     render();
+    // Auto-sync silencioso al abrir la app
+    syncFromAppsScript(true);
   </script>
 </body>
 </html>
