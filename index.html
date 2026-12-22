@@ -143,17 +143,24 @@
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 13px 16px; background: rgba(255,255,255,0.015);
       border-bottom: 1px solid var(--border); cursor: pointer; user-select: none;
+      flex-wrap: wrap;
     }
     .group-header.collapsed { border-bottom: none; }
-    .group-title-area { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .group-title-area { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
     .chevron {
       width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center;
       color: var(--text-muted); background: var(--surface-elevated); transition: transform 0.2s; flex-shrink: 0;
     }
     .group-header.collapsed .chevron { transform: rotate(-90deg); }
-    .group-name { font-size: 0.98rem; font-weight: 700; color: var(--text); }
+    .group-name { font-size: 0.98rem; font-weight: 700; color: var(--text); word-break: break-word; }
     .group-count { font-size: 0.76rem; color: var(--text-muted); }
-    .group-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .group-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+
+    .bulk-select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 5px 8px; font-size: 0.74rem; outline: none; cursor: pointer;
+    }
+    .bulk-select:focus { border-color: var(--olive); }
 
     .icon-btn {
       width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--border);
@@ -179,6 +186,7 @@
     .obj-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
     .obj-info { min-width: 0; flex: 1; }
     .obj-name { font-size: 0.95rem; font-weight: 600; color: var(--text); word-break: break-word; }
+    .obj-origin { font-weight: 400; color: var(--text-muted); font-size: 0.84rem; }
     .obj-card.done .obj-name { text-decoration: line-through; color: var(--text-muted); }
     .obj-desc { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
 
@@ -189,7 +197,6 @@
     }
     .badge-new { background: var(--mustard-soft); color: var(--mustard); border: 1px solid rgba(212,160,61,0.4); }
     .badge-exp { background: var(--surface); color: var(--text-muted); border: 1px solid var(--border); }
-    .badge-src { background: var(--olive-soft); color: #B8C98F; }
 
     .obj-meta {
       display: flex; justify-content: space-between; align-items: center;
@@ -228,7 +235,7 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: 100%; max-width: 460px; background: var(--surface);
+      width: 100%; max-width: 480px; background: var(--surface);
       border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
       max-height: 90vh; overflow-y: auto;
     }
@@ -253,9 +260,15 @@
     }
     .hint { font-size: 0.78rem; color: var(--text-muted); line-height: 1.4; }
     .list-check-item {
-      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
       background: var(--surface-elevated); border: 1px solid var(--border);
-      border-radius: 10px; margin-bottom: 6px; font-size: 0.86rem; cursor: pointer;
+      border-radius: 10px; margin-bottom: 6px; font-size: 0.84rem; cursor: pointer;
+    }
+    .list-check-item input[type="checkbox"] {
+      width: auto; margin-top: 3px; flex-shrink: 0; accent-color: var(--olive);
+    }
+    .picker-box {
+      max-height: 250px; overflow-y: auto; padding-right: 4px;
     }
   </style>
 </head>
@@ -375,13 +388,35 @@
   <div class="modal-backdrop" id="listModal">
     <div class="modal">
       <h2>Nueva lista personalizada</h2>
+      <p class="hint" style="margin-bottom:10px;">
+        Elegí un nombre y marcá directamente los <strong>sub-objetivos sueltos</strong> que querés juntar en una sola página.
+      </p>
       <div class="field">
         <label for="listNameInput">Nombre de la lista</label>
         <input type="text" id="listNameInput" placeholder="Ej: Grindeo de hoy, Fin de semana..." />
       </div>
+      <div class="field">
+        <label for="newListFilterInput">Filtrar sub-objetivos (opcional)</label>
+        <input type="text" id="newListFilterInput" placeholder="Buscá por nombre o grupo..." />
+      </div>
+      <div class="picker-box" id="newListSubPicker"></div>
       <div class="modal-actions">
         <button class="btn-secondary" data-close>Cancelar</button>
         <button class="btn-primary" id="saveListBtn">Crear lista</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Agregar sub-objetivos a lista existente -->
+  <div class="modal-backdrop" id="manageListModal">
+    <div class="modal">
+      <h2 id="manageListTitle">Sub-objetivos de la lista</h2>
+      <div class="field">
+        <input type="text" id="manageListFilterInput" placeholder="Filtrar por sub-objetivo o grupo..." />
+      </div>
+      <div class="picker-box" id="manageListPicker"></div>
+      <div class="modal-actions">
+        <button class="btn-primary" data-close>Listo</button>
       </div>
     </div>
   </div>
@@ -452,10 +487,15 @@
     let activeGroupId = null;
     let editingObjId = null;
     let confirmCallback = null;
+    let newListSelectedIds = new Set();
+    let managingListId = null;
 
     function migrateState(s) {
       if (!Array.isArray(s.groups)) s.groups = [];
       if (!Array.isArray(s.customLists)) s.customLists = [];
+      s.customLists.forEach(lst => {
+        if (!Array.isArray(lst.objIds)) lst.objIds = [];
+      });
       s.groups.forEach(g => {
         if (!Array.isArray(g.objectives)) g.objectives = [];
         g.objectives.forEach(o => {
@@ -519,6 +559,66 @@
       return null;
     }
 
+    function getGroupBulkStatus(g) {
+      if (!g.objectives.length) return "";
+      const first = g.objectives[0].status;
+      return g.objectives.every(o => o.status === first) ? first : "";
+    }
+
+    function renderSubObjPicker(containerId, filterText, selectedSet, onToggle) {
+      const box = document.getElementById(containerId);
+      const q = (filterText || "").trim().toLowerCase();
+      const all = allObjectives().filter(({ group, obj }) => {
+        if (!q) return true;
+        return obj.name.toLowerCase().includes(q) || group.title.toLowerCase().includes(q);
+      });
+
+      if (!all.length) {
+        box.innerHTML = `<div class="empty-state" style="padding:12px;">No se encontraron sub-objetivos.</div>`;
+        return;
+      }
+
+      box.innerHTML = "";
+      all.forEach(({ group, obj }) => {
+        const checked = selectedSet.has(obj.id);
+        const lbl = document.createElement("label");
+        lbl.className = "list-check-item";
+        lbl.innerHTML = `
+          <input type="checkbox" ${checked ? "checked" : ""} />
+          <span>${escapeHtml(obj.name)} <span class="obj-origin">(${escapeHtml(group.title)})</span></span>
+        `;
+        lbl.querySelector("input").addEventListener("change", (e) => {
+          onToggle(obj.id, e.target.checked);
+        });
+        box.appendChild(lbl);
+      });
+    }
+
+    function openNewListModal() {
+      newListSelectedIds = new Set();
+      document.getElementById("listNameInput").value = "";
+      document.getElementById("newListFilterInput").value = "";
+      renderSubObjPicker("newListSubPicker", "", newListSelectedIds, (objId, checked) => {
+        if (checked) newListSelectedIds.add(objId);
+        else newListSelectedIds.delete(objId);
+      });
+      openModal("listModal");
+      setTimeout(() => document.getElementById("listNameInput").focus(), 50);
+    }
+
+    function openManageListModal(lst) {
+      managingListId = lst.id;
+      document.getElementById("manageListTitle").textContent = `Sub-objetivos en "${lst.name}"`;
+      document.getElementById("manageListFilterInput").value = "";
+      const currentSet = new Set(lst.objIds);
+      renderSubObjPicker("manageListPicker", "", currentSet, (objId, checked) => {
+        if (checked) { if (!lst.objIds.includes(objId)) lst.objIds.push(objId); }
+        else { lst.objIds = lst.objIds.filter(id => id !== objId); }
+        saveState(); render();
+      });
+      openModal("manageListModal");
+    }
+
     function buildObjCard(g, o, opts = {}) {
       const done = o.current >= o.target;
       const pct = Math.min(100, Math.round((o.current / o.target) * 100));
@@ -527,13 +627,16 @@
 
       const badges = [];
       if (o.isNew) badges.push(`<span class="badge badge-new">Recién agregado</span>`);
-      if (opts.showGroup) badges.push(`<span class="badge badge-src">${escapeHtml(g.title)}</span>`);
       if (o.expiresAt) badges.push(`<span class="badge badge-exp">Expira: ${escapeHtml(o.expiresAt)}</span>`);
+
+      const nameHtml = opts.showGroup
+        ? `${escapeHtml(o.name)} <span class="obj-origin">(${escapeHtml(g.title)})</span>`
+        : escapeHtml(o.name);
 
       el.innerHTML = `
         <div class="obj-top">
           <div class="obj-info">
-            <div class="obj-name">${escapeHtml(o.name)}</div>
+            <div class="obj-name">${nameHtml}</div>
             ${o.description ? `<div class="obj-desc">${escapeHtml(o.description)}</div>` : ""}
             ${badges.length ? `<div class="badges-row">${badges.join("")}</div>` : ""}
             <div class="obj-meta">
@@ -616,7 +719,7 @@
     }
 
     function openAddToListModal(obj) {
-      document.getElementById("addToListObjName").textContent = `Objetivo: "${obj.name}"`;
+      document.getElementById("addToListObjName").textContent = `Sub-objetivo: "${obj.name}"`;
       const box = document.getElementById("addToListOptions");
       if (!state.customLists.length) {
         box.innerHTML = `<div class="empty-state" style="padding:12px;">Todavía no creaste listas personalizadas. Andá a la pestaña <strong>Listas personalizadas</strong> para crear una.</div>`;
@@ -710,16 +813,15 @@
       if (activeTab === "listas") {
         const bar = document.createElement("div");
         bar.style.cssText = "display:flex;justify-content:flex-end;margin-bottom:12px;";
-        bar.innerHTML = `<button class="btn-primary" id="newCustomListBtn">+ Nueva lista</button>`;
+        bar.innerHTML = `<button type="button" class="btn-primary" id="newCustomListBtn">+ Nueva lista</button>`;
         main.appendChild(bar);
-        bar.querySelector("#newCustomListBtn").addEventListener("click", () => {
-          document.getElementById("listNameInput").value = "";
-          openModal("listModal");
-          setTimeout(() => document.getElementById("listNameInput").focus(), 50);
-        });
+        bar.querySelector("#newCustomListBtn").addEventListener("click", openNewListModal);
 
         if (!state.customLists.length) {
-          main.innerHTML += `<div class="group-card empty-state">Todavía no creaste listas personalizadas. Tocá <strong>+ Nueva lista</strong> para mezclar objetivos de cualquier grupo.</div>`;
+          const emptyCard = document.createElement("div");
+          emptyCard.className = "group-card empty-state";
+          emptyCard.innerHTML = `Todavía no creaste listas personalizadas. Tocá <strong>+ Nueva lista</strong> para elegir sub-objetivos sueltos de cualquier grupo.`;
+          main.appendChild(emptyCard);
           return;
         }
 
@@ -737,22 +839,24 @@
                 </div>
               </div>
               <div class="group-actions">
-                <button class="icon-btn del" title="Eliminar lista">
+                <button type="button" class="btn-ghost" data-manage-list>+ Sub-objetivos</button>
+                <button type="button" class="icon-btn del" title="Eliminar lista">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>
               </div>
             </div>
             <div class="objectives-list"></div>
           `;
+          card.querySelector("[data-manage-list]").addEventListener("click", () => openManageListModal(lst));
           card.querySelector(".icon-btn.del").addEventListener("click", () => {
-            askConfirm("Eliminar lista", `¿Eliminar la lista "${lst.name}"? Los objetivos originales no se borran.`, () => {
+            askConfirm("Eliminar lista", `¿Eliminar la lista "${lst.name}"? Los sub-objetivos originales no se borran.`, () => {
               state.customLists = state.customLists.filter(x => x.id !== lst.id);
               saveState(); render();
             });
           });
           const listBox = card.querySelector(".objectives-list");
           if (!resolved.length) {
-            listBox.innerHTML = `<div class="empty-state" style="padding:14px;">Lista vacía. Tocá <strong>+ Lista</strong> en cualquier objetivo para sumarlo acá.</div>`;
+            listBox.innerHTML = `<div class="empty-state" style="padding:14px;">Lista vacía. Tocá <strong>+ Sub-objetivos</strong> arriba para sumar los que quieras.</div>`;
           } else {
             resolved.forEach(({ group, obj }) => {
               if (state.autoHide && obj.current >= obj.target) return;
@@ -783,6 +887,7 @@
 
         const gDone = g.objectives.filter(o => o.current >= o.target).length;
         const gTotal = g.objectives.length;
+        const bulkStatus = getGroupBulkStatus(g);
 
         const card = document.createElement("section");
         card.className = "group-card";
@@ -798,10 +903,18 @@
               </div>
             </div>
             <div class="group-actions">
-              <button class="icon-btn add" title="Agregar objetivo">
+              ${gTotal > 0 ? `
+                <select class="bulk-select" title="Cambiar estado de todo el grupo">
+                  <option value="" ${bulkStatus === "" ? "selected" : ""} disabled>Grupo...</option>
+                  <option value="pendientes" ${bulkStatus === "pendientes" ? "selected" : ""}>Todo: Pendiente</option>
+                  <option value="en_curso" ${bulkStatus === "en_curso" ? "selected" : ""}>Todo: En curso</option>
+                  <option value="todos" ${bulkStatus === "todos" ? "selected" : ""}>Todo: Solo Todos</option>
+                </select>
+              ` : ""}
+              <button type="button" class="icon-btn add" title="Agregar objetivo">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
               </button>
-              <button class="icon-btn del" title="Eliminar título">
+              <button type="button" class="icon-btn del" title="Eliminar título">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
               </button>
             </div>
@@ -813,6 +926,20 @@
           if (e.target.closest(".group-actions")) return;
           g.collapsed = !g.collapsed; saveState(); render();
         });
+
+        const bulkSelect = card.querySelector(".bulk-select");
+        if (bulkSelect) {
+          bulkSelect.addEventListener("change", (e) => {
+            const nextStatus = e.target.value;
+            if (!nextStatus) return;
+            g.objectives.forEach(o => {
+              o.status = nextStatus;
+              o.isNew = false;
+            });
+            saveState(); render();
+          });
+        }
+
         card.querySelector(".icon-btn.add").addEventListener("click", () => {
           activeGroupId = g.id; editingObjId = null;
           document.getElementById("objModalTitle").textContent = "Nuevo objetivo";
@@ -890,10 +1017,29 @@
       saveState(); closeAllModals(); render();
     });
 
+    document.getElementById("newListFilterInput").addEventListener("input", (e) => {
+      renderSubObjPicker("newListSubPicker", e.target.value, newListSelectedIds, (objId, checked) => {
+        if (checked) newListSelectedIds.add(objId);
+        else newListSelectedIds.delete(objId);
+      });
+    });
+
+    document.getElementById("manageListFilterInput").addEventListener("input", (e) => {
+      const lst = state.customLists.find(x => x.id === managingListId);
+      if (!lst) return;
+      const currentSet = new Set(lst.objIds);
+      renderSubObjPicker("manageListPicker", e.target.value, currentSet, (objId, checked) => {
+        if (checked) { if (!lst.objIds.includes(objId)) lst.objIds.push(objId); }
+        else { lst.objIds = lst.objIds.filter(id => id !== objId); }
+        saveState(); render();
+      });
+    });
+
     document.getElementById("saveListBtn").addEventListener("click", () => {
       const name = document.getElementById("listNameInput").value.trim();
       if (!name) return;
-      state.customLists.push({ id: uid(), name, objIds: [] });
+      state.customLists.push({ id: uid(), name, objIds: Array.from(newListSelectedIds) });
+      newListSelectedIds = new Set();
       saveState(); closeAllModals(); render();
     });
 
